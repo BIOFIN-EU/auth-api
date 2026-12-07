@@ -1,0 +1,55 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16.3
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: auth_pytest_tmp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: auth_pytest_tmp
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      JWT_SECRET_KEY: test-jwt-secret
+      GATEWAY_AUTH_CLIENT_SECRET: test-gateway-secret
+      PHYSICAL_AUTH_CLIENT_SECRET: test-physical-secret
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create the database for the migration test
+        run: PGPASSWORD=test psql -h localhost -U test -d auth_pytest_tmp -c "CREATE DATABASE auth_migrate_tmp"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest==8.4.2 httpx==0.28.1
+
+      - name: Run tests
+        run: python -m pytest -q tests
