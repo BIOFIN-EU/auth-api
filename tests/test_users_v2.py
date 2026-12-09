@@ -121,3 +121,17 @@ def test_admin_is_granted_from_the_command_line(client):
     assert _claims(_login(client, email)["access_token"])["roles"] == ["user"]
     assert _cli("grant-role", email, "borrower").returncode == 1  # retired
     assert _cli("grant-role", "nobody@example.org", "admin").returncode == 1
+
+
+def test_intermediary_managers_may_write_intermediaries(client):
+    email = _email("manager")
+    _register(client, email)
+    assert "intermediaries:write" not in _claims(_login(client, email)["access_token"])["permissions"]
+
+    assert _cli("grant-role", email, "intermediary_manager").returncode == 0
+    claims = _claims(_login(client, email)["access_token"])
+    assert claims["roles"] == ["intermediary_manager", "user"]
+    assert claims["permissions"] == ["intermediaries:write"]
+
+    assert _cli("revoke-role", email, "intermediary_manager").returncode == 0
+    assert _claims(_login(client, email)["access_token"])["permissions"] == []
