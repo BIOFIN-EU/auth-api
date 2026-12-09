@@ -8,7 +8,7 @@ from app.models.models import Permission, Role
 DEFAULT_ROLES = [
     {"name": "admin", "description": "Administrator role"},
     {"name": "user", "description": "Standard user role"},
-
+    {"name": "intermediary_manager", "description": "Adds, edits and deletes intermediaries"},
 ]
 
 DEFAULT_PERMISSIONS = [
@@ -36,7 +36,16 @@ DEFAULT_PERMISSIONS = [
         "name": "permissions:write",
         "description": "Create/update permissions",
     },
+    {
+        "name": "intermediaries:write",
+        "description": "Add, edit and delete intermediaries",
+    },
 ]
+
+# Permissions held by roles other than admin (admin holds every permission).
+ROLE_PERMISSIONS = {
+    "intermediary_manager": ["intermediaries:write"],
+}
 
 
 # Roles that used to be seeded here but describe someone's part in a
@@ -50,6 +59,7 @@ async def seed_db(session: AsyncSession) -> None:
     await session.flush()
     await retire_roles(session)
     await grant_admin_every_permission(session)
+    await grant_role_permissions(session)
     await session.commit()
 
 
@@ -69,6 +79,19 @@ async def grant_admin_every_permission(session: AsyncSession) -> None:
     for permission in (await session.execute(select(Permission))).scalars().all():
         if permission.name not in held:
             admin.permissions.append(permission)
+
+
+async def grant_role_permissions(session: AsyncSession) -> None:
+    for role_name, permission_names in ROLE_PERMISSIONS.items():
+        role = (await session.execute(select(Role).where(Role.name == role_name))).scalar_one_or_none()
+        if role is None:
+            continue
+        held = {permission.name for permission in role.permissions}
+        for permission in (await session.execute(
+            select(Permission).where(Permission.name.in_(permission_names))
+        )).scalars().all():
+            if permission.name not in held:
+                role.permissions.append(permission)
 
 
 async def seed_roles(session: AsyncSession) -> None:

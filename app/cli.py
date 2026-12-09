@@ -5,6 +5,9 @@ Manage users' platform roles from the command line, e.g. on the server:
     docker compose exec auth-api python -m app.cli revoke-role you@example.com admin
     docker compose exec auth-api python -m app.cli show-roles you@example.com
 
+Roles: admin (everything), intermediary_manager (adds, edits and deletes
+intermediaries), user (everyone).
+
 A change applies from the user's next token renewal (within
 ACCESS_TOKEN_EXPIRE_MINUTES) or next login.
 """
